@@ -1,83 +1,53 @@
 package runner
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/openai/openai-go"
+	"github.com/openai/openai-go/option"
+	"github.com/openai/openai-go/shared"
 )
 
-// Client is a minimal OpenAI-compatible Chat Completions client.
-// It also understands OpenRouter's `usage.cost` extension.
+// Client wraps the official openai-go client, configured to talk to any
+// OpenAI-compatible endpoint (OpenRouter, vLLM, llama.cpp server, etc.).
 type Client struct {
-	HTTP    *http.Client
-	BaseURL string
-	APIKey  string
+	inner openai.Client
 }
 
 func NewClient(baseURL, apiKey string, timeout time.Duration) *Client {
-	return &Client{
-		HTTP:    &http.Client{Timeout: timeout},
-		BaseURL: strings.TrimRight(baseURL, "/"),
-		APIKey:  apiKey,
+	httpClient := &http.Client{Timeout: timeout}
+
+	opts := []option.RequestOption{
+		option.WithBaseURL(strings.TrimRight(baseURL, "/")),
+		option.WithHTTPClient(httpClient),
+		option.WithHeader("HTTP-Referer", "https://github.com/sri/llmbench"),
+		option.WithHeader("X-Title", "llmbench"),
 	}
-}
+	if apiKey != "" {
+		opts = append(opts, option.WithAPIKey(apiKey))
+	}
 
-type chatRequest struct {
-	Model       string    `json:"model"`
-	Messages    []message `json:"messages"`
-	Temperature *float64  `json:"temperature,omitempty"`
-	MaxTokens   int       `json:"max_tokens,omitempty"`
-	Usage       *usageReq `json:"usage,omitempty"`
-}
-
-type usageReq struct {
-	Include bool `json:"include"`
-}
-
-type message struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
-}
-
-type chatResponse struct {
-	ID      string   `json:"id"`
-	Model   string   `json:"model"`
-	Choices []choice `json:"choices"`
-	Usage   *usage   `json:"usage,omitempty"`
-	Error   *apiErr  `json:"error,omitempty"`
-}
-
-type choice struct {
-	Index        int     `json:"index"`
-	Message      message `json:"message"`
-	FinishReason string  `json:"finish_reason"`
-}
-
-type usage struct {
-	PromptTokens     int     `json:"prompt_tokens"`
-	CompletionTokens int     `json:"completion_tokens"`
-	TotalTokens      int     `json:"total_tokens"`
-	Cost             float64 `json:"cost"`
-}
-
-type apiErr struct {
-	Message string `json:"message"`
-	Type    string `json:"type"`
-	Code    any    `json:"code"`
+	return &Client{inner: openai.NewClient(opts...)}
 }
 
 // ChatRequest is the high-level request for a single completion.
 type ChatRequest struct {
-	ModelID      string
-	System       string
-	Prompt       string
-	Temperature  *float64
-	MaxTokens    int
+	ModelID     string
+	System      string
+	Prompt      string
+	Temperature *float64
+	MaxTokens   int
+	// Reasoning is sent as the top-level `reasoning` field
+	// (OpenRouter / Anthropic extended thinking / OpenAI reasoning effort).
+	Reasoning any
+	// Extra is merged into the request body verbatim for any other
+	// provider-specific passthroughs (top_p, frequency_penalty, etc.).
+	Extra map[string]any
 }
 
 // ChatResult holds the relevant outputs of a single completion.
@@ -90,79 +60,56 @@ type ChatResult struct {
 }
 
 func (c *Client) Chat(ctx context.Context, r ChatRequest) (*ChatResult, error) {
-	msgs := make([]message, 0, 2)
+	msgs := make([]openai.ChatCompletionMessageParamUnion, 0, 2)
 	if r.System != "" {
-		msgs = append(msgs, message{Role: "system", Content: r.System})
+		msgs = append(msgs, openai.SystemMessage(r.System))
 	}
-	msgs = append(msgs, message{Role: "user", Content: r.Prompt})
+	msgs = append(msgs, openai.UserMessage(r.Prompt))
 
-	body := chatRequest{
-		Model:       r.ModelID,
-		Messages:    msgs,
-		Temperature: r.Temperature,
-		MaxTokens:   r.MaxTokens,
-		Usage:       &usageReq{Include: true},
+	params := openai.ChatCompletionNewParams{
+		Model:    shared.ChatModel(r.ModelID),
+		Messages: msgs,
+	}
+	if r.Temperature != nil {
+		params.Temperature = openai.Float(*r.Temperature)
+	}
+	if r.MaxTokens > 0 {
+		params.MaxTokens = openai.Int(int64(r.MaxTokens))
 	}
 
-	buf, err := json.Marshal(body)
+	reqOpts := []option.RequestOption{
+		// OpenRouter usage.cost extension — harmless for upstream OpenAI.
+		option.WithJSONSet("usage", map[string]any{"include": true}),
+	}
+	if r.Reasoning != nil {
+		reqOpts = append(reqOpts, option.WithJSONSet("reasoning", r.Reasoning))
+	}
+	for k, v := range r.Extra {
+		reqOpts = append(reqOpts, option.WithJSONSet(k, v))
+	}
+
+	resp, err := c.inner.Chat.Completions.New(ctx, params, reqOpts...)
 	if err != nil {
 		return nil, err
 	}
-
-	url := c.BaseURL + "/chat/completions"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(buf))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if c.APIKey != "" {
-		req.Header.Set("Authorization", "Bearer "+c.APIKey)
-	}
-	req.Header.Set("HTTP-Referer", "https://github.com/sri/llmbench")
-	req.Header.Set("X-Title", "llmbench")
-
-	resp, err := c.HTTP.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	rawBody, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
-	}
-
-	if resp.StatusCode >= 400 {
-		var parsed chatResponse
-		if jsonErr := json.Unmarshal(rawBody, &parsed); jsonErr == nil && parsed.Error != nil {
-			return nil, fmt.Errorf("api error %d: %s", resp.StatusCode, parsed.Error.Message)
-		}
-		snippet := string(rawBody)
-		if len(snippet) > 500 {
-			snippet = snippet[:500] + "…"
-		}
-		return nil, fmt.Errorf("http %d: %s", resp.StatusCode, snippet)
-	}
-
-	var parsed chatResponse
-	if err := json.Unmarshal(rawBody, &parsed); err != nil {
-		return nil, fmt.Errorf("decode response: %w", err)
-	}
-	if parsed.Error != nil {
-		return nil, fmt.Errorf("api error: %s", parsed.Error.Message)
-	}
-	if len(parsed.Choices) == 0 {
+	if len(resp.Choices) == 0 {
 		return nil, fmt.Errorf("api returned no choices")
 	}
 
 	out := &ChatResult{
-		Text: parsed.Choices[0].Message.Content,
+		Text:             resp.Choices[0].Message.Content,
+		PromptTokens:     int(resp.Usage.PromptTokens),
+		CompletionTokens: int(resp.Usage.CompletionTokens),
+		TotalTokens:      int(resp.Usage.TotalTokens),
 	}
-	if parsed.Usage != nil {
-		out.PromptTokens = parsed.Usage.PromptTokens
-		out.CompletionTokens = parsed.Usage.CompletionTokens
-		out.TotalTokens = parsed.Usage.TotalTokens
-		out.Cost = parsed.Usage.Cost
+
+	// OpenRouter returns `cost` inside `usage` as an unknown-to-SDK field.
+	// `Valid()` is false for ExtraFields (no typed schema), but `Raw()` still
+	// holds the raw JSON, so unmarshal directly from there.
+	if extra, ok := resp.Usage.JSON.ExtraFields["cost"]; ok {
+		if raw := extra.Raw(); raw != "" {
+			_ = json.Unmarshal([]byte(raw), &out.Cost)
+		}
 	}
 	return out, nil
 }

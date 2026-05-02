@@ -201,6 +201,8 @@ func executeJob(parent context.Context, testIdx int, t bench.TestCase, m config.
 		Prompt:      t.Prompt,
 		Temperature: tempPtr,
 		MaxTokens:   m.MaxTokens,
+		Reasoning:   m.Reasoning,
+		Extra:       m.Extra,
 	})
 	res.DurationMs = time.Since(start).Milliseconds()
 

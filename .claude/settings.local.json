@@ -6,7 +6,12 @@
       "Read(//Users/sri/code/agentic/**)",
       "Bash(go build *)",
       "Bash(./llmbench --help)",
-      "Bash(./llmbench run *)"
+      "Bash(./llmbench run *)",
+      "Bash(/Users/sri/code/llmbench/llmbench --env-debug --no-env run --config /Users/sri/code/llmbench/config.yaml --no-tui)",
+      "Bash(rm -rf /tmp/llmbench-envtest)",
+      "Bash(/Users/sri/code/llmbench/llmbench --help)",
+      "Bash(./llmbench --env-debug run --no-tui --bench benchmarks/general-knowledge.yaml -m claude-haiku-4.5 -r 1)",
+      "Bash(go doc *)"
     ]
   }
 }

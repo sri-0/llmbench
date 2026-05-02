@@ -18,13 +18,20 @@ type Config struct {
 }
 
 type Model struct {
-	Name        string   `yaml:"name"`
-	ID          string   `yaml:"id"`
-	Endpoint    string   `yaml:"endpoint,omitempty"`
-	APIKey      string   `yaml:"api_key,omitempty"`
-	APIKeyEnv   string   `yaml:"api_key_env,omitempty"`
-	Temperature *float64 `yaml:"temperature,omitempty"`
-	MaxTokens   int      `yaml:"max_tokens,omitempty"`
+	Name        string         `yaml:"name"`
+	ID          string         `yaml:"id"`
+	Description string         `yaml:"description,omitempty"`
+	Endpoint    string         `yaml:"endpoint,omitempty"`
+	APIKey      string         `yaml:"api_key,omitempty"`
+	APIKeyEnv   string         `yaml:"api_key_env,omitempty"`
+	Temperature *float64       `yaml:"temperature,omitempty"`
+	MaxTokens   int            `yaml:"max_tokens,omitempty"`
+	// Reasoning is passed through to the API as the `reasoning` field,
+	// e.g. `{ effort: high }` for OpenRouter reasoning models.
+	Reasoning any `yaml:"reasoning,omitempty"`
+	// Extra is merged into the request body verbatim — for any
+	// provider-specific passthroughs (top_p, frequency_penalty, etc.).
+	Extra map[string]any `yaml:"extra,omitempty"`
 }
 
 type Defaults struct {

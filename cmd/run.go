@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -20,16 +21,17 @@ import (
 )
 
 var (
-	flagConfig      string
-	flagBench       string
-	flagBenchDir    string
-	flagModels      []string
-	flagRuns        int
-	flagConcurrency int
-	flagTimeout     int
-	flagVersion     string
-	flagOutDir      string
-	flagNoTUI       bool
+	flagConfig         string
+	flagBench          string
+	flagBenchDir       string
+	flagModels         []string
+	flagRuns           int
+	flagConcurrency    int
+	flagTimeout        int
+	flagVersion        string
+	flagOutDir         string
+	flagNoTUI          bool
+	flagNonInteractive bool
 )
 
 var runCmd = &cobra.Command{
@@ -49,6 +51,7 @@ func init() {
 	runCmd.Flags().StringVarP(&flagVersion, "version", "v", "", "version label for the output directory")
 	runCmd.Flags().StringVarP(&flagOutDir, "output", "o", "", "output directory. 0 = config default (./results)")
 	runCmd.Flags().BoolVar(&flagNoTUI, "no-tui", false, "disable bubbletea TUI; print plain log lines instead")
+	runCmd.Flags().BoolVar(&flagNonInteractive, "non-interactive", false, "skip interactive selection; run every loaded suite × every configured model")
 
 	rootCmd.AddCommand(runCmd)
 }
@@ -71,6 +74,38 @@ func runBench(cmd *cobra.Command, args []string) error {
 			return err
 		}
 		models = filt
+	}
+
+	// Interactive selection — only when TUI is enabled and the user hasn't
+	// pre-narrowed the scope via flags or --non-interactive.
+	interactive := !flagNoTUI && !flagNonInteractive
+	if interactive && flagBench == "" {
+		picked, err := pickSuites(suites)
+		if errors.Is(err, tui.ErrCancelled) {
+			fmt.Println("cancelled")
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		suites = picked
+	}
+	if interactive && len(flagModels) == 0 {
+		picked, err := pickModels(models)
+		if errors.Is(err, tui.ErrCancelled) {
+			fmt.Println("cancelled")
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		models = picked
+	}
+	if len(suites) == 0 {
+		return fmt.Errorf("no benchmarks selected")
+	}
+	if len(models) == 0 {
+		return fmt.Errorf("no models selected")
 	}
 
 	runs := flagRuns
@@ -207,6 +242,49 @@ func filterModels(all []config.Model, names []string) ([]config.Model, error) {
 		if !seen[n] {
 			return nil, fmt.Errorf("model %q not found in config", n)
 		}
+	}
+	return out, nil
+}
+
+func pickSuites(suites []*bench.Suite) ([]*bench.Suite, error) {
+	items := make([]tui.Item, len(suites))
+	for i, s := range suites {
+		sub := fmt.Sprintf("%d test(s)", len(s.Tests))
+		if s.Description != "" {
+			sub = s.Description + "  ·  " + sub
+		}
+		items[i] = tui.Item{Label: s.Name, Sub: sub, Default: true}
+	}
+	indices, err := tui.SelectMulti("Select benchmarks to run", "", items)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*bench.Suite, 0, len(indices))
+	for _, i := range indices {
+		out = append(out, suites[i])
+	}
+	return out, nil
+}
+
+func pickModels(models []config.Model) ([]config.Model, error) {
+	items := make([]tui.Item, len(models))
+	for i, m := range models {
+		sub := m.ID
+		if m.Reasoning != nil {
+			sub += "  · reasoning"
+		}
+		if m.Description != "" {
+			sub = m.Description + "  ·  " + sub
+		}
+		items[i] = tui.Item{Label: m.Name, Sub: sub, Default: true}
+	}
+	indices, err := tui.SelectMulti("Select models to run against", "", items)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]config.Model, 0, len(indices))
+	for _, i := range indices {
+		out = append(out, models[i])
 	}
 	return out, nil
 }
