@@ -1,0 +1,18 @@
+name: General Knowledge
+description: Quick sanity check across models
+system_prompt: |
+  You are a precise assistant. Answer concisely with just the requested fact.
+
+tests:
+  - name: capital-france
+    prompt: What is the capital of France?
+    answers: ["Paris"]
+
+  - name: water-formula
+    prompt: What is the chemical formula of water?
+    answers: ["H2O", "H₂O"]
+    negative_answers: ["H3O"]
+
+  - name: speed-of-light
+    prompt: What is the approximate speed of light in vacuum, in km/s?
+    answers: ["299,792", "299792", "300,000", "300000"]

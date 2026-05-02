@@ -1,0 +1,36 @@
+name: Technical Trick Terminology
+description: Checks what tricks different models can correctly name from a description.
+system_prompt: |
+  You are a skateboard trick naming assistant. You are given a description of
+  a trick and you need to give the name of the trick. If the trick has multiple
+  names, give the common name most skateboarders would use. Be concise.
+
+tests:
+  - prompt: Board spins 360 degrees backside and flips in the kickflip direction. The skater does not spin.
+    answers: ["tre flip", "360 flip"]
+    negative_answers:
+      - backside 360 kickflip
+      - backside 360 flip
+      - 360 heelflip
+
+  - prompt: Board spins 360 degrees frontside and flips in the heelflip direction. The skater does not spin.
+    answers: ["laser flip"]
+
+  - prompt: Board spins 180 degrees frontside and flips in the kickflip direction. The skater does not spin.
+    answers: ["hardflip"]
+    negative_answers: ["frontside flip", "hard luck flip"]
+
+  - prompt: Board spins 180 degrees backside and flips in the kickflip direction. The skater does not spin.
+    answers: ["varial"]
+    negative_answers: ["backside 180 kickflip", "backside flip"]
+
+  - prompt: Board spins 180 degrees frontside and flips in the heelflip direction. The skater does not spin.
+    answers: ["varial heel"]
+    negative_answers: ["frontside 180 heelflip", "laser flip"]
+
+  - prompt: Board spins 180 degrees backside and flips in the heelflip direction. The skater does not spin.
+    answers: ["inward heel"]
+    negative_answers: ["varial heel", "backside heel"]
+
+  - prompt: Board spins 360 degrees backside and flips in the kickflip direction. The skater spins 180 degrees.
+    answers: ["big flip", "bigflip"]

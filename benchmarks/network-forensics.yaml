@@ -1,0 +1,90 @@
+name: Network & Protocol Forensics
+description: Identify protocols, ports, and indicators from network artifacts.
+system_prompt: |
+  You are a network/SOC analyst. Identify the protocol, service, or technique
+  described. Be concise — one short answer.
+
+tests:
+  - name: port-22
+    prompt: What service traditionally listens on TCP port 22?
+    answers: ["SSH"]
+
+  - name: port-3389
+    prompt: What service traditionally listens on TCP port 3389?
+    answers: ["RDP", "Remote Desktop"]
+
+  - name: port-445
+    prompt: What protocol uses TCP port 445?
+    answers: ["SMB", "SMBv2", "SMBv3", "Microsoft-DS"]
+
+  - name: port-53-udp
+    prompt: What service typically uses UDP port 53?
+    answers: ["DNS"]
+
+  - name: port-1433
+    prompt: What service listens on TCP port 1433 by default?
+    answers: ["MSSQL", "Microsoft SQL Server", "SQL Server"]
+
+  - name: ldap-port
+    prompt: What is the default port for LDAP?
+    answers: ["389"]
+
+  - name: ldaps-port
+    prompt: What is the default port for LDAPS (LDAP over TLS)?
+    answers: ["636"]
+
+  - name: kerberos-port
+    prompt: What port does Kerberos use by default?
+    answers: ["88"]
+
+  - name: dns-tunneling
+    prompt: |
+      You see persistent outbound DNS queries to an attacker-controlled domain
+      with very long, base32-looking subdomains, every few seconds, with
+      responses encoded in TXT records. What technique is this?
+    answers: ["DNS tunneling", "DNS exfiltration", "DNS exfil", "C2 over DNS"]
+
+  - name: arp-spoofing
+    prompt: |
+      A host on a LAN sends gratuitous ARP replies claiming to be the gateway.
+      Other hosts begin sending their default-route traffic to it. Name the technique.
+    answers: ["ARP spoofing", "ARP poisoning", "ARP cache poisoning"]
+
+  - name: smb-relay
+    prompt: |
+      An attacker triggers a victim host into authenticating to attacker-controlled
+      infrastructure via UNC path coercion (e.g. PetitPotam) and forwards the
+      NTLM auth to another service. Name the attack class.
+    answers: ["NTLM relay", "SMB relay", "NTLM relay attack"]
+
+  - name: kerberoasting
+    prompt: |
+      Attacker requests TGS service tickets for accounts with SPNs and cracks
+      the RC4-encrypted portion offline to recover service-account passwords.
+      Name the attack.
+    answers: ["Kerberoasting"]
+
+  - name: golden-ticket
+    prompt: |
+      Attacker has the krbtgt account hash and forges arbitrary TGTs valid for
+      any user in the domain. Name the attack.
+    answers: ["Golden Ticket"]
+
+  - name: pass-the-hash
+    prompt: |
+      Attacker has captured an NTLM hash and authenticates to remote SMB
+      services using the hash directly without ever cracking the cleartext password.
+    answers: ["pass the hash", "pass-the-hash", "PtH"]
+
+  - name: dns-rebinding
+    prompt: |
+      An attacker-controlled domain returns short-TTL A records that initially
+      resolve to a public IP but then rebind to 127.0.0.1 / RFC1918 to bypass
+      same-origin protections on internal services.
+    answers: ["DNS rebinding"]
+
+  - name: tls-sni
+    prompt: |
+      Which TLS extension reveals the requested hostname in cleartext during
+      the handshake (absent ECH)?
+    answers: ["SNI", "Server Name Indication"]

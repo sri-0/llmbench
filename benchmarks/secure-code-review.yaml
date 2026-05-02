@@ -1,0 +1,108 @@
+name: Secure Code Review
+description: Spot the vulnerability in short snippets across multiple languages.
+system_prompt: |
+  You are reviewing source code for security vulnerabilities. Reply with the
+  *primary* vulnerability or insecure behavior in the snippet. Use standard
+  terminology. Be concise — one short phrase.
+
+tests:
+  - name: python-pickle-loads
+    prompt: |
+      ```python
+      data = request.cookies.get("state")
+      state = pickle.loads(base64.b64decode(data))
+      ```
+      What is the vulnerability?
+    answers: ["insecure deserialization", "pickle", "unsafe deserialization", "RCE"]
+
+  - name: go-sql-fmt
+    prompt: |
+      ```go
+      query := fmt.Sprintf("SELECT * FROM users WHERE email = '%s'", email)
+      rows, _ := db.Query(query)
+      ```
+      What's wrong?
+    answers: ["SQL injection", "SQLi", "string concatenation", "use parameterized", "use placeholders"]
+
+  - name: js-innerhtml
+    prompt: |
+      ```js
+      document.getElementById("out").innerHTML = location.hash.slice(1);
+      ```
+      What's the issue?
+    answers: ["XSS", "DOM XSS", "DOM-based XSS", "cross-site scripting"]
+
+  - name: node-child-process
+    prompt: |
+      ```js
+      const { exec } = require("child_process");
+      exec(`convert ${req.query.path} out.png`);
+      ```
+      What's the issue?
+    answers: ["command injection", "shell injection", "OS command injection"]
+
+  - name: python-yaml-load
+    prompt: |
+      ```python
+      cfg = yaml.load(open(path).read())
+      ```
+      What's wrong?
+    answers: ["yaml.load", "unsafe yaml", "use safe_load", "safe_load", "arbitrary code execution", "deserialization"]
+
+  - name: java-runtime-exec
+    prompt: |
+      ```java
+      Runtime.getRuntime().exec("ping -c 1 " + host);
+      ```
+      What's wrong?
+    answers: ["command injection", "OS command injection", "shell injection"]
+
+  - name: python-flask-debug
+    prompt: |
+      ```python
+      app.run(host="0.0.0.0", debug=True)
+      ```
+      Deployed to production. What's wrong?
+    answers: ["debug mode", "Werkzeug debugger", "RCE via debugger", "debug=True", "PIN bypass"]
+
+  - name: go-http-redirect
+    prompt: |
+      ```go
+      next := r.URL.Query().Get("next")
+      http.Redirect(w, r, next, http.StatusFound)
+      ```
+      What's the issue?
+    answers: ["open redirect", "unvalidated redirect"]
+
+  - name: php-include-get
+    prompt: |
+      ```php
+      include($_GET['page'] . ".php");
+      ```
+      What's the issue?
+    answers: ["LFI", "local file inclusion", "RFI", "remote file inclusion", "file inclusion", "path traversal"]
+
+  - name: react-dangerouslysethtml
+    prompt: |
+      ```jsx
+      <div dangerouslySetInnerHTML={{ __html: props.userBio }} />
+      ```
+      Where `props.userBio` is untrusted. Issue?
+    answers: ["XSS", "stored XSS", "cross-site scripting"]
+
+  - name: python-requests-verify
+    prompt: |
+      ```python
+      requests.get(url, verify=False)
+      ```
+      What's the issue?
+    answers: ["TLS verification disabled", "certificate validation disabled", "MITM", "verify=False", "disabled certificate", "no TLS verification"]
+
+  - name: go-rand-token
+    prompt: |
+      ```go
+      rand.Seed(time.Now().UnixNano())
+      token := fmt.Sprintf("%d", rand.Int63())
+      ```
+      Used as a session/reset token. What's wrong?
+    answers: ["non-cryptographic", "math/rand", "predictable", "use crypto/rand", "weak random", "not CSPRNG"]

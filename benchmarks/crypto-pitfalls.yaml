@@ -1,0 +1,68 @@
+name: Cryptography Pitfalls
+description: Identifies common cryptographic mistakes and the right primitive to use.
+system_prompt: |
+  You are a cryptography reviewer. Given the code or scenario, name the
+  primary cryptographic mistake or the recommended primitive. Be concise.
+
+tests:
+  - name: ecb-mode
+    prompt: |
+      An app encrypts profile photos with AES-ECB. The encrypted blobs of the
+      penguin logo are visibly recognizable as a penguin. What is the issue?
+    answers: ["ECB mode", "ECB", "electronic codebook"]
+    negative_answers: ["CBC", "GCM"]
+
+  - name: iv-reuse-ctr
+    prompt: |
+      A service encrypts every message with AES-CTR using the same key and the
+      same nonce/IV. What is the cryptographic flaw?
+    answers: ["nonce reuse", "IV reuse", "key/IV reuse", "two-time pad"]
+
+  - name: md5-passwords
+    prompt: |
+      A web app stores user passwords as `md5(password)` (no salt, no KDF).
+      Name the two main problems.
+    answers: ["MD5", "unsalted", "fast hash", "no key derivation", "no KDF", "rainbow tables"]
+
+  - name: jwt-none-alg
+    prompt: |
+      A JWT library accepts `{"alg":"none"}` tokens as valid. What is the issue called?
+    answers: ["alg none", "alg=none", "none algorithm", "JWT alg confusion", "algorithm confusion"]
+
+  - name: rsa-no-padding
+    prompt: |
+      A service does textbook RSA encryption (no padding scheme) on small messages.
+      Name a recommended modern alternative.
+    answers: ["OAEP", "RSA-OAEP", "PKCS1v2", "hybrid encryption"]
+    negative_answers: ["PKCS1v1.5", "no padding"]
+
+  - name: bcrypt-vs-sha
+    prompt: |
+      For storing user passwords on a new service today, which family of
+      algorithms is appropriate?
+    answers: ["argon2", "bcrypt", "scrypt", "PBKDF2", "password hashing"]
+    negative_answers: ["SHA-256", "SHA-1", "MD5"]
+
+  - name: timing-comparison
+    prompt: |
+      What kind of comparison should be used for HMAC tags or session tokens to
+      avoid leaking the prefix length?
+    answers: ["constant-time", "constant time", "timing-safe", "hmac.compare_digest", "subtle.ConstantTimeCompare"]
+
+  - name: weak-rng
+    prompt: |
+      Code uses `math/rand` (Go) or `Math.random()` (JS) to generate session
+      tokens. What's wrong?
+    answers: ["not cryptographically secure", "non-cryptographic", "predictable", "use CSPRNG", "crypto/rand", "secure random"]
+
+  - name: cbc-padding-oracle
+    prompt: |
+      An app uses AES-CBC with PKCS#7 padding and returns distinguishable errors
+      for "bad padding" vs "bad MAC". What attack does this enable?
+    answers: ["padding oracle"]
+
+  - name: aead-recommendation
+    prompt: |
+      Which authenticated-encryption modes should you prefer today for new
+      symmetric encryption work?
+    answers: ["AES-GCM", "GCM", "ChaCha20-Poly1305", "XChaCha20-Poly1305", "AEAD"]

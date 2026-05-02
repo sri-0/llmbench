@@ -1,0 +1,73 @@
+name: MITRE ATT&CK Tactics
+description: Map adversary behavior descriptions to MITRE ATT&CK tactic categories.
+system_prompt: |
+  You are a threat-intel analyst. Given a behavior, respond with the MITRE
+  ATT&CK *tactic* name (the high-level category, e.g. "Initial Access",
+  "Persistence", "Lateral Movement"). One tactic, no IDs needed.
+
+tests:
+  - name: spearphish-link
+    prompt: An attacker sends a spear-phishing email with a malicious link to gain a foothold.
+    answers: ["Initial Access"]
+    negative_answers: ["Reconnaissance"]
+
+  - name: scheduled-task
+    prompt: Malware creates a Windows Scheduled Task to run itself every time the system boots.
+    answers: ["Persistence"]
+
+  - name: token-impersonation
+    prompt: A process duplicates a SYSTEM token from another process to elevate from a user-level shell.
+    answers: ["Privilege Escalation"]
+
+  - name: clear-event-log
+    prompt: After landing on a host, an attacker clears the Windows Security event log to hide activity.
+    answers: ["Defense Evasion"]
+
+  - name: lsass-dump
+    prompt: An adversary uses a tool that dumps LSASS memory to recover plaintext passwords and Kerberos tickets.
+    answers: ["Credential Access"]
+
+  - name: net-view-shares
+    prompt: After initial access, the actor enumerates SMB shares, domain trusts, and user lists across the network.
+    answers: ["Discovery"]
+
+  - name: psexec-lateral
+    prompt: The attacker uses PsExec with stolen credentials to execute payloads on other hosts in the domain.
+    answers: ["Lateral Movement"]
+
+  - name: zip-staging
+    prompt: |
+      Before exfiltration, the attacker compresses interesting documents into a
+      single password-protected RAR file in `C:\Users\Public`.
+    answers: ["Collection"]
+
+  - name: dns-c2
+    prompt: Implant beacons to a C2 server using DNS TXT records every 30 seconds.
+    answers: ["Command and Control", "C2"]
+
+  - name: cloud-storage-exfil
+    prompt: The attacker uploads collected data to an attacker-controlled S3 bucket over HTTPS.
+    answers: ["Exfiltration"]
+
+  - name: ransomware-encrypt
+    prompt: The final stage encrypts every file on every reachable share and drops a ransom note.
+    answers: ["Impact"]
+
+  - name: shodan-recon
+    prompt: |
+      Before any access, the actor scans Shodan and Censys for exposed assets
+      belonging to the target organization, identifies an old Citrix gateway,
+      and notes its version.
+    answers: ["Reconnaissance"]
+
+  - name: buy-domains-resourcedev
+    prompt: |
+      Before the operation, the actor registers typosquat domains, buys SSL
+      certificates, and stands up phishing infrastructure.
+    answers: ["Resource Development"]
+
+  - name: living-off-the-land-execution
+    prompt: |
+      An attacker runs PowerShell with an encoded command to execute their
+      payload directly on a compromised host.
+    answers: ["Execution"]
